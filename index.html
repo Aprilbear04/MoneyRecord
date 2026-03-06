@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的藍色記帳本 PRO</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: #e3f2fd; display: flex; justify-content: center; padding: 20px; }
+        .card { background: white; width: 100%; max-width: 450px; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        h2 { color: #1565c0; text-align: center; margin-bottom: 20px; }
+        
+        .input-group { margin-bottom: 12px; }
+        label { display: block; font-size: 14px; color: #555; margin-bottom: 5px; font-weight: bold; }
+        input { width: 100%; padding: 12px; border: 1px solid #bbdefb; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        
+        .btns { display: flex; gap: 10px; margin: 20px 0; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 8px; color: white; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.3s; }
+        .btn-in { background-color: #1e88e5; } 
+        .btn-out { background-color: #546e7a; }
+        button:hover { opacity: 0.8; }
+
+        /* 統計區塊 */
+        .total-box { background-color: #e3f2fd; padding: 15px; border-radius: 10px; text-align: center; margin-top: 20px; border: 1px dashed #90caf9; }
+        .total-amount { font-size: 24px; color: #0d47a1; font-weight: bold; }
+
+        /* 列表樣式 */
+        .history-title { font-size: 16px; color: #1565c0; border-bottom: 2px solid #e3f2fd; padding-bottom: 5px; margin-top: 20px; }
+        #displayArea { max-height: 300px; overflow-y: auto; }
+        .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 5px; border-bottom: 1px solid #f1f1f1; }
+        .item-info { display: flex; flex-direction: column; }
+        .item-date { font-size: 11px; color: #999; }
+        .price-in { color: #1e88e5; font-weight: bold; }
+        .price-out { color: #d32f2f; font-weight: bold; }
+        
+        .clear-btn { background: none; color: #bbb; border: none; font-size: 12px; cursor: pointer; width: 100%; margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>💰 藍色記帳本</h2>
+    
+    <div class="input-group">
+        <label>日期</label>
+        <input type="date" id="itemDate">
+    </div>
+    <div class="input-group">
+        <label>品項</label>
+        <input type="text" id="itemName" placeholder="例如：買早餐、發薪水">
+    </div>
+    <div class="input-group">
+        <label>金額</label>
+        <input type="number" id="amount" placeholder="0">
+    </div>
+
+    <div class="btns">
+        <button class="btn-in" onclick="saveData('in')">＋ 存入帳</button>
+        <button class="btn-out" onclick="saveData('out')">－ 記消費</button>
+    </div>
+
+    <div class="history-title">最近紀錄</div>
+    <div id="displayArea"></div>
+
+    <div class="total-box">
+        <div>目前累計金額 (餘額)</div>
+        <div class="total-amount" id="totalBalance">$ 0</div>
+    </div>
+
+    <button class="clear-btn" onclick="clearAll()">清除所有歷史紀錄</button>
+</div>
+
+<script>
+    // 預設日期為今天
+    document.getElementById('itemDate').valueAsDate = new Date();
+
+    // 讀取 LocalStorage
+    let myRecords = JSON.parse(localStorage.getItem('myAccountData')) || [];
+    showUI();
+
+    function saveData(type) {
+        const date = document.getElementById('itemDate').value;
+        const name = document.getElementById('itemName').value;
+        const money = parseFloat(document.getElementById('amount').value);
+
+        if (!date || !name || isNaN(money)) {
+            alert("請完整填寫日期、品項和金額喔！");
+            return;
+        }
+
+        const newData = { date: date, name: name, money: money, type: type };
+        myRecords.push(newData);
+        localStorage.setItem('myAccountData', JSON.stringify(myRecords));
+
+        // 清空輸入（日期保留）
+        document.getElementById('itemName').value = "";
+        document.getElementById('amount').value = "";
+        showUI();
+    }
+
+    function showUI() {
+        const area = document.getElementById('displayArea');
+        const balanceEl = document.getElementById('totalBalance');
+        area.innerHTML = ""; 
+        
+        let total = 0;
+
+        // 由新到舊排序
+        const sortedRecords = [...myRecords].reverse();
+
+        sortedRecords.forEach((item) => {
+            const div = document.createElement('div');
+            div.className = 'list-item';
+            
+            const isIncome = item.type === 'in';
+            const colorClass = isIncome ? 'price-in' : 'price-out';
+            const sign = isIncome ? '+' : '-';
+            
+            // 計算總額
+            if(isIncome) total += item.money;
+            else total -= item.money;
+
+            div.innerHTML = `
+                <div class="item-info">
+                    <span style="font-weight:500;">${item.name}</span>
+                    <span class="item-date">${item.date}</span>
+                </div>
+                <span class="${colorClass}">${sign}$${item.money.toLocaleString()}</span>
+            `;
+            area.appendChild(div);
+        });
+
+        // 更新總餘額
+        balanceEl.innerText = `$ ${total.toLocaleString()}`;
+        // 如果餘額小於 0，變紅色提醒
+        balanceEl.style.color = total < 0 ? "#d32f2f" : "#0d47a1";
+    }
+
+    function clearAll() {
+        if(confirm("確定要清空所有資料嗎？此動作無法復原喔！")) {
+            localStorage.removeItem('myAccountData');
+            myRecords = [];
+            showUI();
+        }
+    }
+</script>
+
+</body>
+</html>
